@@ -57,6 +57,7 @@ export default function Home() {
   const currentEmotionRef = useRef('normal');
   const prevEmotionRef = useRef('normal');
   const applyEmotionRef = useRef<((model: any) => void) | null>(null);
+  const sadMotionUntilRef = useRef(0);
   // タップ反応用: 連続タップの抑制と、直前のセリフの繰り返し回避
   const lastTapAtRef = useRef(0);
   const lastTapIndexRef = useRef(-1);
@@ -179,6 +180,8 @@ export default function Home() {
     // 悲しくなった瞬間に、泣くモーション（手を目にあてて涙があふれる動き）を再生する
     const sadMotion = characterRef.current.sadMotion;
     if (emotion === 'sad' && prevEmotion !== 'sad' && sadMotion) {
+      // モーション再生中は涙パラメータを上書きしない（涙が噴き出す動きを活かすため）
+      sadMotionUntilRef.current = Date.now() + 4600;
       try {
         modelRef.current?.motion(sadMotion.group, sadMotion.index);
       } catch {
@@ -398,13 +401,18 @@ export default function Home() {
         const config = characterRef.current;
         const emotion = currentEmotionRef.current;
 
+        // 泣くモーション再生中は、涙パラメータだけモーション側に任せる
+        const tearByMotion = Date.now() < sadMotionUntilRef.current;
+        const skipTear = (paramId: string) => tearByMotion && paramId.includes('TEAR');
         // 基本の真顔に戻す
         for (const [paramId, value] of Object.entries(config.baseParams)) {
+          if (skipTear(paramId)) continue;
           coreModel.setParameterValueById(paramId, value);
         }
         // 感情に合わせて上書きする
         if (emotion === 'happy' || emotion === 'sad' || emotion === 'angry') {
           for (const [paramId, value] of Object.entries(config.emotionParams[emotion])) {
+            if (skipTear(paramId)) continue;
             coreModel.setParameterValueById(paramId, value);
           }
         }

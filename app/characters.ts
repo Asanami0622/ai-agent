@@ -113,9 +113,10 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
         PARAM_MOUTH_FORM: 1.0,
       },
       sad: {
-        // 涙があふれる量まで出す（モーション側も同じ量まで振れている）
-        PARAM_TEAR_L: 3.0,
-        PARAM_TEAR_R: 3.0,
+        // 泣くモーション再生中はモーション側の涙アニメーションに任せ、
+        // 終わったあとも悲しい間はこの量で涙を出し続ける
+        PARAM_TEAR_L: 1.0,
+        PARAM_TEAR_R: 1.0,
         PARAM_MOUTH_FORM: -1.0,
       },
       angry: {
