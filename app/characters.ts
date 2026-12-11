@@ -22,6 +22,8 @@ export interface CharacterConfig {
   yAdjust?: number;
   // 口パクで動かすパラメータID（モデルごとに名前が違う）
   mouthOpenId: string;
+  // 目の開きパラメータID（左右）。悲しい顔で目を閉じたあと、開き直すために使う
+  eyeOpenIds: [string, string];
   // 感情パラメータ: base は毎フレーム最初に適用する初期値、
   // happy / sad / angry はその上に上書きする値
   baseParams: EmotionParams;
@@ -39,13 +41,12 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     backgroundPath: '/o1080060814180422667.jpg',
     scaleAdjust: 1.0,
     mouthOpenId: 'ParamMouthOpenY',
+    eyeOpenIds: ['ParamEyeLOpen', 'ParamEyeROpen'],
     baseParams: {
       ParamCheek: 0,
       ParamEyeLSmile: 0,
       ParamEyeRSmile: 0,
       ParamMouthForm: 0,
-      ParamEyeLOpen: 1.0,
-      ParamEyeROpen: 1.0,
       ParamBrowLAngle: 0,
       ParamBrowRAngle: 0,
     },
@@ -85,6 +86,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     backgroundPath: '/haruto-room.jpg',
     scaleAdjust: 1.6,
     mouthOpenId: 'PARAM_MOUTH_OPEN_Y',
+    eyeOpenIds: ['PARAM_EYE_L_OPEN', 'PARAM_EYE_R_OPEN'],
     baseParams: {
       PARAM_EYE_L_SMILE: 0,
       PARAM_EYE_R_SMILE: 0,
@@ -111,6 +113,9 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
         PARAM_TEAR_R: 1.0,
         PARAM_EYE_HI: 0, // ハイライトを消して沈んだ目に
         PARAM_MOUTH_FORM: -1.0,
+        // 目をぎゅっと閉じて、涙ぐむ程度ではなくギャン泣きの顔にする
+        PARAM_EYE_L_OPEN: 0.15,
+        PARAM_EYE_R_OPEN: 0.15,
       },
       angry: {
         PARAM_BROW_L_ANGLE: -1.0,

@@ -55,6 +55,8 @@ export default function Home() {
   // 履歴ポップアップ（モーダル）の開閉フラグ
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const currentEmotionRef = useRef('normal');
+  const prevEmotionRef = useRef('normal');
+  const applyEmotionRef = useRef<((model: any) => void) | null>(null);
   // タップ反応用: 連続タップの抑制と、直前のセリフの繰り返し回避
   const lastTapAtRef = useRef(0);
   const lastTapIndexRef = useRef(-1);
@@ -303,6 +305,8 @@ export default function Home() {
 
     app.stage.addChild(model as any);
     modelRef.current = model;
+    // 表情の上書きを、モーション再生後・描画計算直前のタイミングに登録する
+    model.internalModel.on('beforeModelUpdate', () => applyEmotionRef.current?.(model));
     // タップ反応: Live2D標準の当たり判定（hit）が使える場合はそちらで拾う
     try {
       (model as any).interactive = true;
@@ -369,10 +373,12 @@ export default function Home() {
         }
       });
 
-      // 表情制御ループ: キャラ設定の対応表に沿って、毎フレーム感情パラメータを上書きする
-      const applyEmotionLoop = () => {
-        if (!modelRef.current) return;
-        const coreModel = modelRef.current.internalModel.coreModel;
+      // 表情の上書き処理。モデルの内部更新で「モーション再生の後・描画計算の直前」に
+      // 発生する beforeModelUpdate イベントに登録して使う。
+      // それ以外のタイミングで書き換えても、モーションの値で上書きされたり、
+      // 描画計算に間に合わなかったりして、感情と違う顔になってしまうため
+      applyEmotionRef.current = (model: any) => {
+        const coreModel = model.internalModel.coreModel;
         const config = characterRef.current;
         const emotion = currentEmotionRef.current;
 
@@ -386,12 +392,15 @@ export default function Home() {
             coreModel.setParameterValueById(paramId, value);
           }
         }
+        // 悲しい顔（目を閉じている）から戻るときは、目を開き直す。
+        // 通常時はまばたきを邪魔しないよう、目の開きには触らない
+        if (prevEmotionRef.current === 'sad' && emotion !== 'sad') {
+          for (const paramId of config.eyeOpenIds) {
+            coreModel.setParameterValueById(paramId, 1.0);
+          }
+        }
+        prevEmotionRef.current = emotion;
       };
-      // モデルの更新は app.ticker ではなく PIXI.Ticker.shared 側で動いている。
-      // 別々の時計だと実行順が安定せず、モーションが触るパラメータ（涙など）が
-      // 表情ループの上書きに負けてしまう。同じ Ticker.shared に LOW 優先度で
-      // 登録することで、モーション再生の後に必ず上書きできるようにする
-      PIXI.Ticker.shared.add(applyEmotionLoop, undefined, PIXI.UPDATE_PRIORITY.LOW);
 
       await loadModelRef.current?.(characterRef.current.id);
     } catch (error) {
