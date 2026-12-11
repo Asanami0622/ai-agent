@@ -173,8 +173,18 @@ export default function Home() {
 // 感情に合わせてLive2Dのパラメータを動かす処理
   // 感情の記憶を書き換えるだけにする
   const changeExpression = (emotion: string) => {
+    const prevEmotion = currentEmotionRef.current;
     setCurrentEmotion(emotion);       // 画面表示用
     currentEmotionRef.current = emotion; // Live2Dループ用
+    // 悲しくなった瞬間に、泣くモーション（手を目にあてて涙があふれる動き）を再生する
+    const sadMotion = characterRef.current.sadMotion;
+    if (emotion === 'sad' && prevEmotion !== 'sad' && sadMotion) {
+      try {
+        modelRef.current?.motion(sadMotion.group, sadMotion.index);
+      } catch {
+        // モーションが無い環境では表情だけでも反応する
+      }
+    }
   };
   // キャラクターをタップしたときの反応
   // 会話とは別扱いにする（履歴には入れない）。セリフはキャラ設定の固定文からランダムで、声も出す
@@ -197,8 +207,14 @@ export default function Home() {
     changeExpression(reaction.emotion);
 
     // モデル側にもTapモーションが用意されているので再生する（失敗しても無視）
+    // 泣くモーション等を除いた番号が指定されていれば、その中から選ぶ
     try {
-      modelRef.current?.motion('Tap');
+      const indices = characterRef.current.tapMotionIndices;
+      if (indices && indices.length > 0) {
+        modelRef.current?.motion('Tap', indices[Math.floor(Math.random() * indices.length)]);
+      } else {
+        modelRef.current?.motion('Tap');
+      }
     } catch {
       // モーションが無い環境では表情と声だけでも反応する
     }

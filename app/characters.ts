@@ -30,6 +30,10 @@ export interface CharacterConfig {
   emotionParams: Record<'happy' | 'sad' | 'angry', EmotionParams>;
   // タップされたときの固定セリフ
   tapReactions: { text: string; emotion: string }[];
+  // 悲しくなったときに再生するモーション（手を目にあてて泣く動きなど）
+  sadMotion?: { group: string; index: number };
+  // タップ時にランダム再生してよいモーション番号（泣くモーション等を除くため）
+  tapMotionIndices?: number[];
 }
 
 export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
@@ -109,13 +113,10 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
         PARAM_MOUTH_FORM: 1.0,
       },
       sad: {
-        PARAM_TEAR_L: 1.0, // 涙
-        PARAM_TEAR_R: 1.0,
-        PARAM_EYE_HI: 0, // ハイライトを消して沈んだ目に
+        // 涙があふれる量まで出す（モーション側も同じ量まで振れている）
+        PARAM_TEAR_L: 3.0,
+        PARAM_TEAR_R: 3.0,
         PARAM_MOUTH_FORM: -1.0,
-        // 目をぎゅっと閉じて、涙ぐむ程度ではなくギャン泣きの顔にする
-        PARAM_EYE_L_OPEN: 0.15,
-        PARAM_EYE_R_OPEN: 0.15,
       },
       angry: {
         PARAM_BROW_L_ANGLE: -1.0,
@@ -131,5 +132,9 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
       { text: 'えへへ、くすぐったいよ', emotion: 'happy' },
       { text: 'ぼく、はると！よろしくね', emotion: 'happy' },
     ],
+    // Tapモーションの4番目（05）が「手を目にあてて涙があふれる」泣く動き
+    sadMotion: { group: 'Tap', index: 3 },
+    // タップのランダム再生からは泣くモーションを外す
+    tapMotionIndices: [0, 1, 2],
   },
 };
