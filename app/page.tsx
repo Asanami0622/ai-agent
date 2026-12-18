@@ -55,6 +55,9 @@ export default function Home() {
   // 履歴ポップアップ（モーダル）の開閉フラグ
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const currentEmotionRef = useRef('normal');
+  const prevEmotionRef = useRef('normal');
+  const applyEmotionRef = useRef<((model: any) => void) | null>(null);
+  const sadMotionUntilRef = useRef(0);
   // タップ反応用: 連続タップの抑制と、直前のセリフの繰り返し回避
   const lastTapAtRef = useRef(0);
   const lastTapIndexRef = useRef(-1);
@@ -171,8 +174,20 @@ export default function Home() {
 // 感情に合わせてLive2Dのパラメータを動かす処理
   // 感情の記憶を書き換えるだけにする
   const changeExpression = (emotion: string) => {
+    const prevEmotion = currentEmotionRef.current;
     setCurrentEmotion(emotion);       // 画面表示用
     currentEmotionRef.current = emotion; // Live2Dループ用
+    // 悲しくなった瞬間に、泣くモーション（手を目にあてて涙があふれる動き）を再生する
+    const sadMotion = characterRef.current.sadMotion;
+    if (emotion === 'sad' && prevEmotion !== 'sad' && sadMotion) {
+      // モーション再生中は涙パラメータを上書きしない（涙が噴き出す動きを活かすため）
+      sadMotionUntilRef.current = Date.now() + 4600;
+      try {
+        modelRef.current?.motion(sadMotion.group, sadMotion.index);
+      } catch {
+        // モーションが無い環境では表情だけでも反応する
+      }
+    }
   };
   // キャラクターをタップしたときの反応
   // 会話とは別扱いにする（履歴には入れない）。セリフはキャラ設定の固定文からランダムで、声も出す
@@ -195,8 +210,14 @@ export default function Home() {
     changeExpression(reaction.emotion);
 
     // モデル側にもTapモーションが用意されているので再生する（失敗しても無視）
+    // 泣くモーション等を除いた番号が指定されていれば、その中から選ぶ
     try {
-      modelRef.current?.motion('Tap');
+      const indices = characterRef.current.tapMotionIndices;
+      if (indices && indices.length > 0) {
+        modelRef.current?.motion('Tap', indices[Math.floor(Math.random() * indices.length)]);
+      } else {
+        modelRef.current?.motion('Tap');
+      }
     } catch {
       // モーションが無い環境では表情と声だけでも反応する
     }
@@ -303,6 +324,8 @@ export default function Home() {
 
     app.stage.addChild(model as any);
     modelRef.current = model;
+    // 表情の上書きを、モーション再生後・描画計算直前のタイミングに登録する
+    model.internalModel.on('beforeModelUpdate', () => applyEmotionRef.current?.(model));
     // タップ反応: Live2D標準の当たり判定（hit）が使える場合はそちらで拾う
     try {
       (model as any).interactive = true;
@@ -369,26 +392,39 @@ export default function Home() {
         }
       });
 
-      // 表情制御ループ: キャラ設定の対応表に沿って、毎フレーム感情パラメータを上書きする
-      const applyEmotionLoop = () => {
-        if (!modelRef.current) return;
-        const coreModel = modelRef.current.internalModel.coreModel;
+      // 表情の上書き処理。モデルの内部更新で「モーション再生の後・描画計算の直前」に
+      // 発生する beforeModelUpdate イベントに登録して使う。
+      // それ以外のタイミングで書き換えても、モーションの値で上書きされたり、
+      // 描画計算に間に合わなかったりして、感情と違う顔になってしまうため
+      applyEmotionRef.current = (model: any) => {
+        const coreModel = model.internalModel.coreModel;
         const config = characterRef.current;
         const emotion = currentEmotionRef.current;
 
+        // 泣くモーション再生中は、涙パラメータだけモーション側に任せる
+        const tearByMotion = Date.now() < sadMotionUntilRef.current;
+        const skipTear = (paramId: string) => tearByMotion && paramId.includes('TEAR');
         // 基本の真顔に戻す
         for (const [paramId, value] of Object.entries(config.baseParams)) {
+          if (skipTear(paramId)) continue;
           coreModel.setParameterValueById(paramId, value);
         }
         // 感情に合わせて上書きする
         if (emotion === 'happy' || emotion === 'sad' || emotion === 'angry') {
           for (const [paramId, value] of Object.entries(config.emotionParams[emotion])) {
+            if (skipTear(paramId)) continue;
             coreModel.setParameterValueById(paramId, value);
           }
         }
+        // 悲しい顔（目を閉じている）から戻るときは、目を開き直す。
+        // 通常時はまばたきを邪魔しないよう、目の開きには触らない
+        if (prevEmotionRef.current === 'sad' && emotion !== 'sad') {
+          for (const paramId of config.eyeOpenIds) {
+            coreModel.setParameterValueById(paramId, 1.0);
+          }
+        }
+        prevEmotionRef.current = emotion;
       };
-      // 優先度を明示的に最後に指定して、モデルの内部処理の直後に必ず上書きするようにする
-      app.ticker.add(applyEmotionLoop, undefined, PIXI.UPDATE_PRIORITY.LOW);
 
       await loadModelRef.current?.(characterRef.current.id);
     } catch (error) {

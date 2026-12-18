@@ -22,12 +22,18 @@ export interface CharacterConfig {
   yAdjust?: number;
   // 口パクで動かすパラメータID（モデルごとに名前が違う）
   mouthOpenId: string;
+  // 目の開きパラメータID（左右）。悲しい顔で目を閉じたあと、開き直すために使う
+  eyeOpenIds: [string, string];
   // 感情パラメータ: base は毎フレーム最初に適用する初期値、
   // happy / sad / angry はその上に上書きする値
   baseParams: EmotionParams;
   emotionParams: Record<'happy' | 'sad' | 'angry', EmotionParams>;
   // タップされたときの固定セリフ
   tapReactions: { text: string; emotion: string }[];
+  // 悲しくなったときに再生するモーション（手を目にあてて泣く動きなど）
+  sadMotion?: { group: string; index: number };
+  // タップ時にランダム再生してよいモーション番号（泣くモーション等を除くため）
+  tapMotionIndices?: number[];
 }
 
 export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
@@ -39,13 +45,12 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     backgroundPath: '/o1080060814180422667.jpg',
     scaleAdjust: 1.0,
     mouthOpenId: 'ParamMouthOpenY',
+    eyeOpenIds: ['ParamEyeLOpen', 'ParamEyeROpen'],
     baseParams: {
       ParamCheek: 0,
       ParamEyeLSmile: 0,
       ParamEyeRSmile: 0,
       ParamMouthForm: 0,
-      ParamEyeLOpen: 1.0,
-      ParamEyeROpen: 1.0,
       ParamBrowLAngle: 0,
       ParamBrowRAngle: 0,
     },
@@ -85,6 +90,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
     backgroundPath: '/haruto-room.jpg',
     scaleAdjust: 1.6,
     mouthOpenId: 'PARAM_MOUTH_OPEN_Y',
+    eyeOpenIds: ['PARAM_EYE_L_OPEN', 'PARAM_EYE_R_OPEN'],
     baseParams: {
       PARAM_EYE_L_SMILE: 0,
       PARAM_EYE_R_SMILE: 0,
@@ -107,9 +113,10 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
         PARAM_MOUTH_FORM: 1.0,
       },
       sad: {
-        PARAM_TEAR_L: 1.0, // 涙
+        // 泣くモーション再生中はモーション側の涙アニメーションに任せ、
+        // 終わったあとも悲しい間はこの量で涙を出し続ける
+        PARAM_TEAR_L: 1.0,
         PARAM_TEAR_R: 1.0,
-        PARAM_EYE_HI: 0, // ハイライトを消して沈んだ目に
         PARAM_MOUTH_FORM: -1.0,
       },
       angry: {
@@ -126,5 +133,9 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
       { text: 'えへへ、くすぐったいよ', emotion: 'happy' },
       { text: 'ぼく、はると！よろしくね', emotion: 'happy' },
     ],
+    // Tapモーションの4番目（05）が「手を目にあてて涙があふれる」泣く動き
+    sadMotion: { group: 'Tap', index: 3 },
+    // タップのランダム再生からは泣くモーションを外す
+    tapMotionIndices: [0, 1, 2],
   },
 };
